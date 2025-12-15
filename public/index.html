@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audio → STT → Summary → Q&A</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎙️ Audio/Video → STT → Summary → Q&A</h1>
+      <p>上傳音檔，自動產生逐字稿、摘要、與智能問答</p>
+    </header>
+
+    <!-- Step 1: Upload -->
+    <section id="upload-section" class="section">
+      <h2>📤 步驟 1: 上傳音檔或影片</h2>
+      <p style="color: #666; font-size: 0.9em; margin-bottom: 15px;">支援格式：MP3, WAV, M4A, MP4（影片會自動提取音訊）</p>
+      <div class="upload-area">
+        <input type="file" id="audio-file" accept=".mp3,.wav,.m4a,.mp4" />
+        <button id="upload-btn" class="btn btn-primary">上傳並處理</button>
+      </div>
+      <div id="upload-status" class="status"></div>
+    </section>
+
+    <!-- Step 2: Results -->
+    <section id="results-section" class="section hidden">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="transcript">📝 逐字稿</button>
+        <button class="tab-btn" data-tab="summary">📊 摘要</button>
+        <button class="tab-btn" data-tab="qa">💬 問答</button>
+        <button class="tab-btn" data-tab="export">📄 匯出</button>
+      </div>
+
+      <!-- Transcript Tab -->
+      <div id="transcript-tab" class="tab-content active">
+        <h3>修正後的逐字稿</h3>
+        <div id="transcript-text" class="content-box"></div>
+      </div>
+
+      <!-- Summary Tab -->
+      <div id="summary-tab" class="tab-content">
+        <h3>重點摘要</h3>
+        <div id="summary-text" class="content-box"></div>
+      </div>
+
+      <!-- Q&A Tab -->
+      <div id="qa-tab" class="tab-content">
+        <h3>💡 預測問題（點擊可自動提問）</h3>
+        <div id="predicted-questions" class="questions-list"></div>
+
+        <h3>🔍 提出你的問題</h3>
+        <div class="qa-input-area">
+          <input type="text" id="user-question" placeholder="輸入你的問題..." />
+          <button id="ask-btn" class="btn btn-primary">提問</button>
+        </div>
+        <div id="qa-status" class="status"></div>
+
+        <h3>📝 問答記錄</h3>
+        <div id="qa-history" class="qa-history"></div>
+      </div>
+
+      <!-- Export Tab -->
+      <div id="export-tab" class="tab-content">
+        <h3>匯出筆記</h3>
+        <p>點擊下方按鈕將內容列印為 PDF（使用瀏覽器的列印功能）</p>
+        <button id="print-btn" class="btn btn-success">🖨️ 列印/存為 PDF</button>
+
+        <div id="print-preview" class="print-preview">
+          <div class="print-content">
+            <h1 id="print-title">Audio Notes</h1>
+            <div id="print-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
