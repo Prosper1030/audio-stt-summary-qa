@@ -44,17 +44,22 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage: storage,
   fileFilter: (req, file, cb) => {
-    const allowedTypes = /mp3|wav|m4a|mp4|mpeg|mpga|webm/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
+    const ext = path.extname(file.originalname).toLowerCase();
+    const allowedExts = ['.mp3', '.wav', '.m4a', '.mp4', '.mpeg', '.mpga', '.webm'];
 
-    if (mimetype && extname) {
+    console.log('File upload attempt:', {
+      filename: file.originalname,
+      mimetype: file.mimetype,
+      extension: ext
+    });
+
+    if (allowedExts.includes(ext)) {
       return cb(null, true);
     } else {
       cb(new Error('Only audio/video files (mp3, wav, m4a, mp4) are allowed!'));
     }
   },
-  limits: { fileSize: 25 * 1024 * 1024 } // 25MB limit for OpenAI
+  limits: { fileSize: 100 * 1024 * 1024 } // 100MB limit (will be processed before sending to OpenAI)
 });
 
 // Store sessions in memory (in production, use a database)
@@ -90,6 +95,29 @@ function isVideoFile(filename) {
   return videoExtensions.includes(ext);
 }
 
+// Helper function to compress audio if file is too large
+function compressAudio(inputPath) {
+  return new Promise((resolve, reject) => {
+    const outputPath = inputPath.replace(path.extname(inputPath), '-compressed.mp3');
+
+    console.log('Compressing audio to reduce file size...');
+    ffmpeg(inputPath)
+      .output(outputPath)
+      .audioCodec('libmp3lame')
+      .audioBitrate('64k') // Lower bitrate for smaller size
+      .audioFrequency(16000) // Lower sample rate (sufficient for speech)
+      .on('end', () => {
+        console.log('Audio compression completed');
+        resolve(outputPath);
+      })
+      .on('error', (err) => {
+        console.error('Error compressing audio:', err);
+        reject(err);
+      })
+      .run();
+  });
+}
+
 // POST /api/upload - Upload audio file and process
 app.post('/api/upload', upload.single('audio'), async (req, res) => {
   try {
@@ -101,6 +129,7 @@ app.post('/api/upload', upload.single('audio'), async (req, res) => {
 
     let audioPath = req.file.path;
     let extractedAudioPath = null;
+    let compressedAudioPath = null;
 
     // Step 0: Extract audio if it's a video file
     if (isVideoFile(req.file.filename)) {
@@ -110,6 +139,23 @@ app.post('/api/upload', upload.single('audio'), async (req, res) => {
         audioPath = extractedAudioPath;
       } catch (error) {
         throw new Error('Failed to extract audio from video: ' + error.message);
+      }
+    }
+
+    // Step 0.5: Compress audio if file is too large (>20MB)
+    const fileStats = fs.statSync(audioPath);
+    const fileSizeInMB = fileStats.size / (1024 * 1024);
+    console.log(`Audio file size: ${fileSizeInMB.toFixed(2)} MB`);
+
+    if (fileSizeInMB > 20) {
+      console.log('File is too large for OpenAI API, compressing...');
+      try {
+        compressedAudioPath = await compressAudio(audioPath);
+        audioPath = compressedAudioPath;
+        const newStats = fs.statSync(audioPath);
+        console.log(`Compressed file size: ${(newStats.size / (1024 * 1024)).toFixed(2)} MB`);
+      } catch (error) {
+        throw new Error('Failed to compress audio: ' + error.message);
       }
     }
 
@@ -230,6 +276,9 @@ ${correctedTranscript}
     if (extractedAudioPath && fs.existsSync(extractedAudioPath)) {
       fs.unlinkSync(extractedAudioPath);
     }
+    if (compressedAudioPath && fs.existsSync(compressedAudioPath)) {
+      fs.unlinkSync(compressedAudioPath);
+    }
 
     res.json({
       sessionId,
@@ -247,6 +296,9 @@ ${correctedTranscript}
     }
     if (extractedAudioPath && fs.existsSync(extractedAudioPath)) {
       fs.unlinkSync(extractedAudioPath);
+    }
+    if (compressedAudioPath && fs.existsSync(compressedAudioPath)) {
+      fs.unlinkSync(compressedAudioPath);
     }
 
     res.status(500).json({
